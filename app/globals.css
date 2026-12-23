@@ -1,26 +1,167 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Tokens de color, radios y sombras de `DESIGN.md` (secciones 2 y 4).
+ * Los nombres que ya usa shadcn/ui se mapean a los tokens del documento para
+ * que `components/ui` no tenga que redefinir nada. El tema oscuro está fuera
+ * de alcance: no hay bloque `.dark`.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Superficies y texto */
+  --background: #F5F6F7;
+  --foreground: #14181D;
+  --surface: #FFFFFF;
+  --surface-muted: #EEF0F2;
+  --text-secondary: #4B5560;
+  --text-muted: #5D6672;
+  --text-disabled: #8A939E;
+  --border: #D8DCE0;
+  --border-control: #8A939E;
+
+  /* Acción */
+  --primary: #155EEF;
+  --primary-hover: #0B4FD0;
+  --primary-tint: #E8F0FE;
+  --primary-foreground: #FFFFFF;
+  --ring: #155EEF;
+
+  /* Semánticos: texto, fondo tenue y borde */
+  --success: #0E7C4B;
+  --success-hover: #0B6A40;
+  --success-tint: #E6F4EC;
+  --success-border: #A9D8BD;
+  --warning: #8A5A00;
+  --warning-tint: #FFF4D6;
+  --warning-border: #E8C97A;
+  --danger: #B42318;
+  --danger-hover: #962019;
+  --danger-tint: #FDECEA;
+  --danger-border: #F3B7B1;
+
+  /* Alias que consume shadcn/ui */
+  --card: #FFFFFF;
+  --card-foreground: #14181D;
+  --popover: #FFFFFF;
+  --popover-foreground: #14181D;
+  --secondary: #FFFFFF;
+  --secondary-foreground: #14181D;
+  --muted: #EEF0F2;
+  --muted-foreground: #4B5560;
+  --accent: #E8F0FE;
+  --accent-foreground: #155EEF;
+  --destructive: #B42318;
+  --input: #8A939E;
+
+  /* Sombras (el borde manda: solo tarjeta, popover y diálogo) */
+  --shadow-sm: 0 1px 2px rgba(20, 24, 29, 0.06);
+  --shadow-md: 0 4px 12px rgba(20, 24, 29, 0.12);
+  --shadow-lg: 0 12px 32px rgba(20, 24, 29, 0.18);
 }
 
 @theme inline {
+  /* shadcn/ui */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Tokens propios de `DESIGN.md` */
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-text-disabled: var(--text-disabled);
+  --color-border-control: var(--border-control);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-tint: var(--primary-tint);
+  --color-success: var(--success);
+  --color-success-hover: var(--success-hover);
+  --color-success-tint: var(--success-tint);
+  --color-success-border: var(--success-border);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-warning-border: var(--warning-border);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-tint: var(--danger-tint);
+  --color-danger-border: var(--danger-border);
+
+  /* Radios */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-full: 9999px;
+
+  /* Sombras */
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+
+  /* Tipografía */
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-geist-sans);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    @apply font-sans;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground;
+  }
+
+  /* Anillo de foco de 2 px con 2 px de separación (`DESIGN.md`, sección 4). */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+
+  /* `DESIGN.md`, sección 4: con movimiento reducido todo baja a 0 ms. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0ms;
+      animation-duration: 0ms;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  /*
+   * Cifras tabulares para importes, cantidades, precios y porcentajes.
+   * `amount` es la variante de celda: tabular + alineada a la derecha.
+   */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .amount {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
 }

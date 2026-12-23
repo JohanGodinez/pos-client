@@ -1,69 +1,292 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { Clock, Package, ShoppingCart } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { AppShell } from "@/components/pos/app-shell";
+import { EmptyState } from "@/components/pos/empty-state";
+import { getNavIcon } from "@/components/pos/nav-icons";
+import { StatusBadge } from "@/components/pos/status-badge";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import {
+  cashSession,
+  kpis,
+  navItems,
+  recentSales,
+  stockAlerts,
+  type RecentSale,
+} from "@/lib/mock";
+
+const PAYMENT_METHOD_LABELS: Record<RecentSale["paymentMethod"], string> = {
+  cash: "Efectivo",
+  card: "Tarjeta",
+  transfer: "Transferencia",
+  mixed: "Mixto",
+};
+
+export default function DashboardPage() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <AppShell activeId="panel">
+      <div className="flex flex-col gap-6">
+        <h1 className="text-xl leading-7 font-semibold text-foreground">
+          Panel
+        </h1>
+
+        <section aria-label="Indicadores del día">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {kpis.map((kpi) => (
+              <Card key={kpi.id} className="gap-1">
+                <p className="text-sm leading-5 text-text-secondary">
+                  {kpi.label}
+                </p>
+                <p className="amount text-2xl leading-8 font-bold text-foreground">
+                  {kpi.value}
+                </p>
+                {kpi.hint ? (
+                  <p className="text-right text-xs leading-4 text-text-muted">
+                    {kpi.hint}
+                  </p>
+                ) : null}
+              </Card>
+            ))}
+          </div>
+        </section>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section aria-labelledby="caja-title">
+            <Card>
+              <CardHeader>
+                <CardTitle id="caja-title">Caja</CardTitle>
+                <CardAction>
+                  {cashSession.status === "open" ? (
+                    <Badge variant="success">
+                      <Clock aria-hidden="true" />
+                      Abierta
+                    </Badge>
+                  ) : (
+                    <Badge variant="neutral">
+                      <Clock aria-hidden="true" />
+                      Cerrada
+                    </Badge>
+                  )}
+                </CardAction>
+              </CardHeader>
+              <CardContent>
+                <dl className="flex flex-col gap-3">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <dt className="text-sm leading-5 text-text-secondary">
+                      Caja
+                    </dt>
+                    <dd className="text-sm leading-5 text-foreground">
+                      {cashSession.register}
+                    </dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-4">
+                    <dt className="text-sm leading-5 text-text-secondary">
+                      Cajero
+                    </dt>
+                    <dd className="text-sm leading-5 text-foreground">
+                      {cashSession.cashier}
+                    </dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-4">
+                    <dt className="text-sm leading-5 text-text-secondary">
+                      Apertura
+                    </dt>
+                    <dd className="text-sm leading-5 text-foreground">
+                      {formatDateTime(cashSession.openedAt)}
+                    </dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-4">
+                    <dt className="text-sm leading-5 text-text-secondary">
+                      Fondo inicial
+                    </dt>
+                    <dd className="amount text-sm leading-5 font-semibold text-foreground">
+                      {formatMoney(cashSession.openingAmount)}
+                    </dd>
+                  </div>
+                </dl>
+              </CardContent>
+            </Card>
+          </section>
+
+          <section aria-labelledby="stock-title">
+            <Card>
+              <CardHeader>
+                <CardTitle id="stock-title">Stock bajo</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {stockAlerts.length === 0 ? (
+                  <EmptyState
+                    icon={Package}
+                    title="Sin alertas de stock"
+                    description="Todos los productos están por encima del mínimo."
+                  />
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>SKU</TableHead>
+                        <TableHead>Producto</TableHead>
+                        <TableHead>Almacén</TableHead>
+                        <TableHead className="text-right">Stock</TableHead>
+                        <TableHead className="text-right">Mínimo</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {stockAlerts.map((alert) => {
+                        const isOut = alert.stock === 0;
+                        const isLow = !isOut && alert.stock < alert.minimum;
+
+                        return (
+                          <TableRow key={alert.id}>
+                            <TableCell className="font-mono text-sm">
+                              {alert.sku}
+                            </TableCell>
+                            <TableCell className="text-sm">
+                              {alert.name}
+                            </TableCell>
+                            <TableCell className="text-sm text-text-secondary">
+                              {alert.warehouse}
+                            </TableCell>
+                            <TableCell className="amount">
+                              <span
+                                className={cn(
+                                  "font-semibold",
+                                  isOut
+                                    ? "text-danger"
+                                    : isLow
+                                      ? "text-warning"
+                                      : "text-foreground",
+                                )}
+                              >
+                                {formatQuantity(alert.stock)}
+                              </span>
+                              {isOut ? (
+                                <span className="sr-only">Sin stock</span>
+                              ) : isLow ? (
+                                <span className="sr-only">
+                                  Por debajo del mínimo
+                                </span>
+                              ) : null}
+                            </TableCell>
+                            <TableCell className="amount text-text-secondary">
+                              {formatQuantity(alert.minimum)}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </section>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        <section aria-labelledby="ventas-title">
+          <Card>
+            <CardHeader>
+              <CardTitle id="ventas-title">Ventas recientes</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {recentSales.length === 0 ? (
+                <EmptyState
+                  icon={ShoppingCart}
+                  title="Sin ventas recientes"
+                  description="Las ventas de esta caja aparecerán aquí."
+                />
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Folio</TableHead>
+                      <TableHead>Hora y cajero</TableHead>
+                      <TableHead className="text-right">Artículos</TableHead>
+                      <TableHead>Método de pago</TableHead>
+                      <TableHead className="text-right">Total</TableHead>
+                      <TableHead>Estado</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {recentSales.map((sale) => (
+                      <TableRow key={sale.id}>
+                        <TableCell className="font-mono text-sm">
+                          {sale.folio}
+                        </TableCell>
+                        <TableCell className="text-sm">
+                          <span className="tabular-nums">
+                            {formatDateTime(sale.time)}
+                          </span>
+                          <span className="text-text-muted" aria-hidden="true">
+                            {" · "}
+                          </span>
+                          <span className="text-text-secondary">
+                            {sale.cashier}
+                          </span>
+                        </TableCell>
+                        <TableCell className="amount">
+                          {formatQuantity(sale.items)}
+                        </TableCell>
+                        <TableCell className="text-sm">
+                          {PAYMENT_METHOD_LABELS[sale.paymentMethod]}
+                        </TableCell>
+                        <TableCell className="amount font-semibold">
+                          {formatMoney(sale.total)}
+                        </TableCell>
+                        <TableCell>
+                          <StatusBadge status={sale.status} />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </section>
+
+        <section aria-labelledby="accesos-title" className="flex flex-col gap-3">
+          <h2
+            id="accesos-title"
+            className="text-base leading-6 font-semibold text-foreground"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            Accesos rápidos
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {navItems.map((item) => {
+              const Icon = getNavIcon(item.icon);
+
+              return (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  className={buttonVariants({ variant: "secondary", size: "lg" })}
+                >
+                  {Icon ? <Icon className="size-5" aria-hidden="true" /> : null}
+                  {item.label}
+                </a>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+    </AppShell>
   );
 }

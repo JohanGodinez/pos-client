@@ -40,10 +40,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Docker (solo desarrollo local)
-Dockerfile
-Dockerfile.*
-.dockerignore
+# Docker Compose (solo desarrollo local)
 docker-compose*.yml
 docker-compose*.yaml
 compose*.yml

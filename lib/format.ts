@@ -16,6 +16,7 @@ const DECIMAL_PATTERN = /^[+-]?\d+(\.\d+)?$/;
 const moneyFormatter = new Intl.NumberFormat(businessConfig.locale, {
   style: "currency",
   currency: businessConfig.currency,
+  currencyDisplay: "symbol",
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
@@ -77,6 +78,10 @@ export function formatMoney(
     const sign = numeric < 0 ? MINUS_SIGN : numeric > 0 ? "+" : "";
     const magnitude = decimal.replace(/^[+-]/, "");
     return `${sign}${moneyFormatter.format(Number(magnitude))}`;
+  }
+
+  if (numeric === 0) {
+    return moneyFormatter.format(0);
   }
 
   return moneyFormatter.format(numeric);

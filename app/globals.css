@@ -165,3 +165,72 @@
     text-align: right;
   }
 }
+
+/*
+ * Impresión limpia de comprobantes (80 mm térmico / hoja estándar).
+ * Cuando el diálogo de comprobante está abierto, oculta el resto de la app,
+ * barras y diálogos de fondo para imprimir únicamente `.pos-receipt-print-area`.
+ */
+@page {
+  margin: 6mm;
+}
+
+@media print {
+  html,
+  body {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+
+  body:has(.pos-receipt-print-area) > *:not(:has(.pos-receipt-print-area)) {
+    display: none !important;
+  }
+
+  body:has(.pos-receipt-print-area) [data-slot="dialog-backdrop"],
+  body:has(.pos-receipt-print-area) [data-slot="dialog-close-icon"],
+  body:has(.pos-receipt-print-area) .pos-receipt-no-print {
+    display: none !important;
+  }
+
+  body:has(.pos-receipt-print-area) > :has(.pos-receipt-print-area),
+  [data-slot="dialog-viewport"]:has(.pos-receipt-print-area),
+  [data-slot="dialog-content"]:has(.pos-receipt-print-area) {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .pos-receipt-print-area {
+    width: 100% !important;
+    max-width: 80mm !important;
+    margin: 0 auto !important;
+    padding: 2mm 4mm !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+  }
+
+  .pos-receipt-print-area * {
+    color: #000000 !important;
+    border-color: #000000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}

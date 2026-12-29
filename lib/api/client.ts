@@ -5,11 +5,35 @@
  * este módulo no las convierte nunca a `number`.
  */
 
+import { getAccessToken } from "@/lib/auth/token";
+
 const DEFAULT_API_URL = "http://localhost:3001";
 
 /** Base URL de la API: `NEXT_PUBLIC_API_URL` o el puerto por defecto de `pos-api`. */
 export const apiBaseUrl: string =
   process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_URL;
+
+type UnauthorizedListener = () => void;
+
+const unauthorizedListeners = new Set<UnauthorizedListener>();
+
+/**
+ * Registra un manejador que se ejecuta cuando una petición autenticada recibe
+ * `401` con el token actualmente vigente. Devuelve una función para cancelar la
+ * suscripción.
+ */
+export function onUnauthorized(listener: UnauthorizedListener): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
+function notifyUnauthorized(): void {
+  for (const listener of Array.from(unauthorizedListeners)) {
+    listener();
+  }
+}
 
 /** Error de la API con el código de estado y un mensaje legible para la interfaz. */
 export class ApiError extends Error {
@@ -72,6 +96,16 @@ export function toQueryString(params: Record<string, ApiQueryValue>): string {
 export interface ApiRequestInit extends Omit<RequestInit, "body"> {
   /** Cuerpo de la petición; se serializa a JSON y añade `Content-Type`. */
   json?: unknown;
+  /**
+   * Adjunta `Authorization: Bearer <token>` cuando hay sesión y notifica un
+   * `401` al manejador de sesión. Activo por defecto; se desactiva en login.
+   */
+  auth?: boolean;
+  /**
+   * Evita disparar el manejador global de `401` (por ejemplo, al hidratar la
+   * sesión con `GET /auth/me`, que ya gestiona su propia transición).
+   */
+  skipUnauthorizedHandler?: boolean;
 }
 
 function parseJson(text: string): unknown {
@@ -117,12 +151,22 @@ export async function apiRequest<T>(
   path: string,
   init: ApiRequestInit = {},
 ): Promise<T> {
-  const { json, headers, ...rest } = init;
+  const {
+    json,
+    headers,
+    auth = true,
+    skipUnauthorizedHandler = false,
+    ...rest
+  } = init;
 
+  const token = auth ? getAccessToken() : null;
   const requestHeaders = new Headers(headers);
   requestHeaders.set("Accept", "application/json");
   if (json !== undefined) {
     requestHeaders.set("Content-Type", "application/json");
+  }
+  if (auth && token !== null && !requestHeaders.has("Authorization")) {
+    requestHeaders.set("Authorization", `Bearer ${token}`);
   }
 
   let response: Response;
@@ -147,6 +191,14 @@ export async function apiRequest<T>(
   const body: unknown = text === "" ? undefined : parseJson(text);
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      auth &&
+      !skipUnauthorizedHandler &&
+      getAccessToken() === token
+    ) {
+      notifyUnauthorized();
+    }
     throw new ApiError(readErrorMessage(body, response.status), response.status);
   }
 

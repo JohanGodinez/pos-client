@@ -16,6 +16,7 @@ import {
   loginRequest,
   type AuthUser,
   type LoginInput,
+  type LoginTenantOption,
   type Permission,
 } from "@/lib/api/auth";
 import {
@@ -25,12 +26,13 @@ import {
   onUnauthorized,
 } from "@/lib/api/client";
 import {
-  ACCESS_TOKEN_STORAGE_KEY,
   clearAccessToken,
   getAccessToken,
+  getAccessTokenStorageKey,
   setAccessToken,
   syncAccessTokenFromStorage,
 } from "@/lib/auth/token";
+import { getSubdomainTenantSlug, setStoredTenantSlug } from "@/lib/tenant";
 
 const SESSION_EXPIRED_NOTICE =
   "Tu sesión ha caducado. Inicia sesión de nuevo.";
@@ -41,12 +43,19 @@ type AuthState =
   | { status: "unauthenticated"; user: null; error: null; notice: string | null }
   | { status: "error"; user: null; error: string; notice: null };
 
+export type LoginOutcome =
+  | { status: "authenticated"; user: AuthUser }
+  | { status: "select_tenant"; tenants: LoginTenantOption[] };
+
 export interface AuthContextValue {
   status: AuthState["status"];
   user: AuthUser | null;
   error: string | null;
   notice: string | null;
-  login: (input: LoginInput) => Promise<AuthUser>;
+  login: (
+    input: LoginInput,
+    options?: { tenantSlug?: string },
+  ) => Promise<LoginOutcome>;
   logout: () => void;
   retrySession: () => void;
   refreshSession: () => Promise<AuthUser | null>;
@@ -191,7 +200,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     function handleStorage(event: StorageEvent) {
-      if (event.key !== ACCESS_TOKEN_STORAGE_KEY && event.key !== null) {
+      if (event.key !== getAccessTokenStorageKey() && event.key !== null) {
         return;
       }
 
@@ -221,17 +230,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [abortHydration, hydrateSession, router]);
 
   const login = useCallback(
-    async (input: LoginInput): Promise<AuthUser> => {
+    async (
+      input: LoginInput,
+      options?: { tenantSlug?: string },
+    ): Promise<LoginOutcome> => {
       abortHydration();
       const generation = ++generationRef.current;
 
-      const { accessToken } = await loginRequest(input);
+      const response = await loginRequest(input, {
+        tenantSlug: options?.tenantSlug,
+      });
+
+      if (generation !== generationRef.current) {
+        throw new DOMException("Inicio de sesión cancelado.", "AbortError");
+      }
+
+      if ("requiresTenantSelection" in response && response.requiresTenantSelection) {
+        return {
+          status: "select_tenant",
+          tenants: response.tenants,
+        };
+      }
+
+      const accessToken = "accessToken" in response ? response.accessToken : "";
       if (typeof accessToken !== "string" || accessToken.trim() === "") {
         throw new ApiError("La respuesta de autenticación no es válida.", 500);
       }
 
-      if (generation !== generationRef.current) {
-        throw new DOMException("Inicio de sesión cancelado.", "AbortError");
+      const resolvedSlug =
+        ("tenant" in response ? response.tenant?.slug : undefined) ??
+        options?.tenantSlug;
+      if (resolvedSlug && !getSubdomainTenantSlug()) {
+        setStoredTenantSlug(resolvedSlug);
       }
 
       setAccessToken(accessToken);
@@ -248,7 +278,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           error: null,
           notice: null,
         });
-        return user;
+        return { status: "authenticated", user };
       } catch (error) {
         if (generation === generationRef.current) {
           clearAccessToken();
@@ -269,6 +299,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     abortHydration();
     generationRef.current += 1;
     clearAccessToken();
+    if (!getSubdomainTenantSlug()) {
+      setStoredTenantSlug("");
+    }
     setState({
       status: "unauthenticated",
       user: null,

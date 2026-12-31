@@ -6,6 +6,7 @@
  */
 
 import { getAccessToken } from "@/lib/auth/token";
+import { getActiveTenantSlug, TENANT_SLUG_HEADER } from "@/lib/tenant";
 
 const DEFAULT_API_URL = "http://localhost:3001";
 
@@ -106,6 +107,12 @@ export interface ApiRequestInit extends Omit<RequestInit, "body"> {
    * sesión con `GET /auth/me`, que ya gestiona su propia transición).
    */
   skipUnauthorizedHandler?: boolean;
+  /**
+   * Sobrescribe el `X-Tenant-Slug` enviado en la petición.
+   * - `undefined`: usa el slug activo (`getActiveTenantSlug()`).
+   * - `null`: omite la cabecera (útil en `POST /auth/login` para auto-descubrimiento).
+   */
+  tenantSlug?: string | null;
 }
 
 function parseJson(text: string): unknown {
@@ -156,12 +163,20 @@ export async function apiRequest<T>(
     headers,
     auth = true,
     skipUnauthorizedHandler = false,
+    tenantSlug: tenantSlugOverride,
     ...rest
   } = init;
 
   const token = auth ? getAccessToken() : null;
+  const tenantSlug =
+    tenantSlugOverride === undefined
+      ? getActiveTenantSlug()
+      : tenantSlugOverride;
   const requestHeaders = new Headers(headers);
   requestHeaders.set("Accept", "application/json");
+  if (tenantSlug !== null && !requestHeaders.has(TENANT_SLUG_HEADER)) {
+    requestHeaders.set(TENANT_SLUG_HEADER, tenantSlug);
+  }
   if (json !== undefined) {
     requestHeaders.set("Content-Type", "application/json");
   }

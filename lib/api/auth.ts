@@ -2,6 +2,7 @@
  * Contrato de autenticación de `pos-api`: `POST /auth/login` y `GET /auth/me`.
  */
 import { apiRequest } from "./client";
+import { getSubdomainTenantSlug } from "@/lib/tenant";
 
 export type UserRole = "admin" | "supervisor" | "cajero" | "bodeguero";
 
@@ -37,9 +38,14 @@ export interface LoginInput {
   password: string;
 }
 
-export interface LoginResponse {
-  accessToken: string;
+export interface LoginTenantOption {
+  slug: string;
+  name: string;
 }
+
+export type LoginResponse =
+  | { accessToken: string; tenant?: LoginTenantOption }
+  | { requiresTenantSelection: true; tenants: LoginTenantOption[] };
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
   admin: "Administrador",
@@ -58,14 +64,19 @@ export function formatUserRoles(roles: readonly UserRole[]): string {
 
 export function loginRequest(
   input: LoginInput,
-  signal?: AbortSignal,
+  options?: { tenantSlug?: string | null; signal?: AbortSignal },
 ): Promise<LoginResponse> {
+  const effectiveTenantSlug =
+    options?.tenantSlug !== undefined
+      ? options.tenantSlug
+      : getSubdomainTenantSlug();
   return apiRequest<LoginResponse>("/auth/login", {
     method: "POST",
     json: input,
     auth: false,
     skipUnauthorizedHandler: true,
-    signal,
+    tenantSlug: effectiveTenantSlug,
+    signal: options?.signal,
   });
 }
 

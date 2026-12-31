@@ -5,11 +5,17 @@
  *   indexada por `clientUuid` (idempotente).
  */
 import type { CreateSaleInput } from "@/lib/api/sales";
+import { getActiveTenantSlug } from "@/lib/tenant";
 
-const DB_NAME = "tpv_offline_v1";
+const DB_NAME_PREFIX = "tpv_offline_v1";
 const DB_VERSION = 1;
 const STORE_CACHE = "catalog_cache";
 const STORE_PENDING_SALES = "pending_sales";
+
+function getOfflineDbName(): string {
+  const slug = getActiveTenantSlug();
+  return slug ? `${DB_NAME_PREFIX}_${slug}` : DB_NAME_PREFIX;
+}
 
 export type OfflineSaleStatus = "pending" | "syncing" | "rejected";
 
@@ -37,7 +43,7 @@ function openOfflineDb(): Promise<IDBDatabase | null> {
   }
 
   return new Promise((resolve, reject) => {
-    const request = window.indexedDB.open(DB_NAME, DB_VERSION);
+    const request = window.indexedDB.open(getOfflineDbName(), DB_VERSION);
 
     request.onupgradeneeded = () => {
       const db = request.result;

@@ -1,22 +1,29 @@
 /**
  * Almacenamiento en cliente del access token JWT emitido por `pos-api`.
  *
- * Mantiene una caché en memoria para evitar lecturas repetidas a
- * `localStorage` y comprueba `window` para ser seguro durante el prerender de
- * Next.js (`cacheComponents: true`).
+ * Aísla la clave por empresa (`tpv_access_token:<slug>`) cuando hay tenant
+ * activo para evitar mezclar sesiones al cambiar de empresa en entorno local.
  */
 
-export const ACCESS_TOKEN_STORAGE_KEY = "tpv_access_token";
+import { getActiveTenantSlug } from "@/lib/tenant";
 
+export const ACCESS_TOKEN_STORAGE_PREFIX = "tpv_access_token";
+
+let memoryKey: string | null = null;
 let memoryToken: string | null | undefined = undefined;
 
-function readFromStorage(): string | null {
+export function getAccessTokenStorageKey(): string {
+  const slug = getActiveTenantSlug();
+  return slug ? `${ACCESS_TOKEN_STORAGE_PREFIX}:${slug}` : ACCESS_TOKEN_STORAGE_PREFIX;
+}
+
+function readFromStorage(key: string): string | null {
   if (typeof window === "undefined") {
     return null;
   }
 
   try {
-    const value = window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
+    const value = window.localStorage.getItem(key);
     return value && value.trim() !== "" ? value : null;
   } catch {
     return null;
@@ -28,14 +35,18 @@ export function getAccessToken(): string | null {
     return null;
   }
 
-  if (memoryToken === undefined) {
-    memoryToken = readFromStorage();
+  const key = getAccessTokenStorageKey();
+  if (memoryToken === undefined || memoryKey !== key) {
+    memoryKey = key;
+    memoryToken = readFromStorage(key);
   }
 
   return memoryToken;
 }
 
 export function setAccessToken(token: string): void {
+  const key = getAccessTokenStorageKey();
+  memoryKey = key;
   memoryToken = token;
 
   if (typeof window === "undefined") {
@@ -43,13 +54,15 @@ export function setAccessToken(token: string): void {
   }
 
   try {
-    window.localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, token);
+    window.localStorage.setItem(key, token);
   } catch {
     // En entornos con almacenamiento restringido la sesión sigue activa en memoria.
   }
 }
 
 export function clearAccessToken(): void {
+  const key = getAccessTokenStorageKey();
+  memoryKey = key;
   memoryToken = null;
 
   if (typeof window === "undefined") {
@@ -57,7 +70,7 @@ export function clearAccessToken(): void {
   }
 
   try {
-    window.localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
+    window.localStorage.removeItem(key);
   } catch {
     // Sin acceso a `localStorage` basta con limpiar la caché en memoria.
   }
@@ -65,6 +78,8 @@ export function clearAccessToken(): void {
 
 /** Invalida la caché local tras un evento `storage` originado en otra pestaña. */
 export function syncAccessTokenFromStorage(): string | null {
-  memoryToken = readFromStorage();
+  const key = getAccessTokenStorageKey();
+  memoryKey = key;
+  memoryToken = readFromStorage(key);
   return memoryToken;
 }
